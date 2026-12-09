@@ -1,9 +1,24 @@
 const express = require('express');
+const { conectar } = require('./config/db');
+const errorHandler = require('./middlewares/errorHandler');
+const { ErroApi } = require('./utils/erros');
 
 const app = express();
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
+
+const comBanco = async (req, res, next) => {
+  await conectar();
+  next();
+};
+app.use('/pacientes', comBanco, require('./routes/pacientes'));
+app.use('/profissionais', comBanco, require('./routes/profissionais'));
+
+app.use(() => {
+  throw new ErroApi(404, 'NAO_ENCONTRADO', 'Rota não encontrada');
+});
+app.use(errorHandler);
 
 module.exports = app;
 
