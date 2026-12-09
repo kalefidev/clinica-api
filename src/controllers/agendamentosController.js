@@ -55,6 +55,8 @@ async function criar(req, res) {
   if (sobreposto) throw new ErroApi(409, 'CONFLITO_HORARIO', 'Horário já ocupado');
 
   // Se duas requisições passarem juntas pela checagem acima, o índice único recusa a segunda.
+  // O índice cobre inícios iguais; na grade, horários diferentes não se sobrepõem.
+  // Limite: uma agenda com faixas sobrepostas e desalinhadas ainda permitiria a corrida.
   const agendamento = await Agendamento.create({
     paciente: paciente._id,
     profissional: profissional._id,
