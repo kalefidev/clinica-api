@@ -3,11 +3,29 @@ const Paciente = require('../models/Paciente');
 const Profissional = require('../models/Profissional');
 const { slotValido, calcularFim } = require('../utils/agenda');
 const { ErroApi } = require('../utils/erros');
+const { intervaloDoDia } = require('../utils/tempo');
 
 const relacionados = [
   { path: 'paciente', select: 'nome telefone' },
   { path: 'profissional', select: 'nome especialidade' },
 ];
+
+const naoEncontrado = () => new ErroApi(404, 'NAO_ENCONTRADO', 'Agendamento não encontrado');
+
+async function listar(req, res) {
+  const { data, profissional, status } = req.validado.query;
+  const filtro = {};
+  if (data) filtro.inicio = intervaloDoDia(data);
+  if (profissional) filtro.profissional = profissional;
+  if (status) filtro.status = status;
+  res.json(await Agendamento.find(filtro).sort({ inicio: 1 }).limit(100).populate(relacionados));
+}
+
+async function buscar(req, res) {
+  const agendamento = await Agendamento.findById(req.validado.params.id).populate(relacionados);
+  if (!agendamento) throw naoEncontrado();
+  res.json(agendamento);
+}
 
 async function criar(req, res) {
   const { pacienteId, profissionalId, observacoes } = req.validado.body;
@@ -47,4 +65,17 @@ async function criar(req, res) {
   res.status(201).json(await agendamento.populate(relacionados));
 }
 
-module.exports = { criar };
+// O status entra no filtro: de dois cancelamentos simultâneos, só um altera.
+async function cancelar(req, res) {
+  const { id } = req.validado.params;
+  const agendamento = await Agendamento.findOneAndUpdate(
+    { _id: id, status: { $in: ['agendado', 'confirmado'] } },
+    { status: 'cancelado', ativo: false },
+    { returnDocument: 'after' }
+  ).populate(relacionados);
+  if (agendamento) return res.json(agendamento);
+  if (!(await Agendamento.exists({ _id: id }))) throw naoEncontrado();
+  throw new ErroApi(409, 'STATUS_INVALIDO', 'Só é possível cancelar um agendamento em aberto');
+}
+
+module.exports = { listar, buscar, criar, cancelar };

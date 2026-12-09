@@ -89,3 +89,58 @@ describe('POST /agendamentos', () => {
     expect(res.body.erro.codigo).toBe('VALIDACAO');
   });
 });
+
+describe('listar, detalhar e cancelar', () => {
+  const cancelar = (id) => request(app).patch(`/agendamentos/${id}/cancelar`).set(API_KEY);
+
+  test('GET filtra por data e profissional, ordenado por início', async () => {
+    await criar({ inicio: iso(seg, '09:00') });
+    await criar({ inicio: iso(seg, '08:00') });
+    await criar({ inicio: iso(proximaData(3), '08:00') });
+    const res = await request(app)
+      .get('/agendamentos')
+      .query({ data: seg, profissional: profissional.id });
+    expect(res.status).toBe(200);
+    expect(res.body.map((a) => a.inicio)).toEqual([
+      new Date(iso(seg, '08:00')).toISOString(),
+      new Date(iso(seg, '09:00')).toISOString(),
+    ]);
+    expect(res.body[0].paciente.nome).toBe('Maria Oliveira');
+    expect(res.body[0].profissional.nome).toBe('Dra. Ana Souza');
+  });
+
+  test('GET filtra por status', async () => {
+    const { body } = await criar();
+    await criar({ inicio: iso(seg, '09:00') });
+    await cancelar(body.id);
+    const res = await request(app).get('/agendamentos?status=cancelado');
+    expect(res.body.map((a) => a.id)).toEqual([body.id]);
+  });
+
+  test('GET por id → 200; inexistente → 404', async () => {
+    const { body } = await criar();
+    const achou = await request(app).get(`/agendamentos/${body.id}`);
+    expect(achou.status).toBe(200);
+    expect(achou.body.paciente.telefone).toBe('11900000001');
+    expect((await request(app).get('/agendamentos/0123456789abcdef01234567')).status).toBe(404);
+  });
+
+  test('cancelar libera o horário; cancelar de novo → 409', async () => {
+    const { body } = await criar();
+    const primeira = await cancelar(body.id);
+    expect(primeira.status).toBe(200);
+    expect(primeira.body.status).toBe('cancelado');
+    const segunda = await cancelar(body.id);
+    expect(segunda.status).toBe(409);
+    expect(segunda.body.erro.codigo).toBe('STATUS_INVALIDO');
+    expect((await criar()).status).toBe(201);
+  });
+
+  test('cancelar: concluído → 409, inexistente → 404, sem chave → 401', async () => {
+    const { body } = await criar();
+    await Agendamento.findByIdAndUpdate(body.id, { status: 'concluido' });
+    expect((await cancelar(body.id)).status).toBe(409);
+    expect((await cancelar('0123456789abcdef01234567')).status).toBe(404);
+    expect((await request(app).patch(`/agendamentos/${body.id}/cancelar`)).status).toBe(401);
+  });
+});
