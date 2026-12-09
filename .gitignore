@@ -155,3 +155,13 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Vercel
+.vercel
+
+# Arquivos locais de ferramentas
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+coverage/
