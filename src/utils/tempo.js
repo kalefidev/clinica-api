@@ -15,6 +15,12 @@ function paraDate(data, hhmm) {
   return new Date(Date.parse(`${data}T${hhmm}:00Z`) - OFFSET_MIN * 60000);
 }
 
+// Filtro do MongoDB para um dia local: [00:00, 00:00 do dia seguinte).
+function intervaloDoDia(data) {
+  const inicio = paraDate(data, '00:00');
+  return { $gte: inicio, $lt: new Date(inicio.getTime() + 24 * 3600000) };
+}
+
 function hhmmParaMinutos(hhmm) {
   const [horas, minutos] = hhmm.split(':').map(Number);
   return horas * 60 + minutos;
@@ -33,6 +39,7 @@ module.exports = {
   OFFSET_MIN,
   partesLocais,
   paraDate,
+  intervaloDoDia,
   hhmmParaMinutos,
   minutosParaHhmm,
   hojeLocal,

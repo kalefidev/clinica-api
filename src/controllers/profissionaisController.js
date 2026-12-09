@@ -1,12 +1,10 @@
 const Profissional = require('../models/Profissional');
 const { ErroApi } = require('../utils/erros');
-const { escaparRegex } = require('../utils/regex');
+const { exatoSemCaixa } = require('../utils/regex');
 
 async function listar(req, res) {
   const { especialidade } = req.validado.query;
-  const filtro = especialidade
-    ? { especialidade: new RegExp(`^${escaparRegex(especialidade)}$`, 'i') }
-    : {};
+  const filtro = especialidade ? { especialidade: exatoSemCaixa(especialidade) } : {};
   res.json(await Profissional.find(filtro).sort({ nome: 1 }));
 }
 
