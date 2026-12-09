@@ -14,6 +14,7 @@ const comBanco = async (req, res, next) => {
 };
 app.use('/pacientes', comBanco, require('./routes/pacientes'));
 app.use('/profissionais', comBanco, require('./routes/profissionais'));
+app.use('/agendamentos', comBanco, require('./routes/agendamentos'));
 
 app.use(() => {
   throw new ErroApi(404, 'NAO_ENCONTRADO', 'Rota não encontrada');
