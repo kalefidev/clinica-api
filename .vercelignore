@@ -1,0 +1,3 @@
+# a CLI da Vercel envia a pasta local e nao le o .gitignore
+.env*
+coverage/
