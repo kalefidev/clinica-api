@@ -1,0 +1,421 @@
+openapi: 3.0.3
+info:
+  title: Clínica API (projeto de demonstração)
+  version: 1.0.0
+  description: |
+    API de agendamentos da Clínica Aurora, uma clínica fictícia. Todos os dados são fictícios.
+
+    Leituras são abertas; escritas exigem o header `x-api-key`.
+    Datas-hora de entrada em ISO 8601 com offset; respostas em UTC.
+    O parâmetro `data` é o dia local de America/Sao_Paulo (UTC−03:00).
+servers:
+  - url: /
+paths:
+  /health:
+    get:
+      summary: Verifica se a API está no ar
+      responses:
+        '200':
+          description: API no ar
+          content:
+            application/json:
+              example: { status: ok }
+
+  /pacientes:
+    get:
+      tags: [Pacientes]
+      summary: Lista pacientes
+      parameters:
+        - { name: nome, in: query, description: Busca parcial sem diferenciar maiúsculas, schema: { type: string }, example: maria }
+        - { name: telefone, in: query, description: Busca exata (aceita máscara), schema: { type: string } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: limite, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página de pacientes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dados: { type: array, items: { $ref: '#/components/schemas/Paciente' } }
+                  pagina: { type: integer }
+                  limite: { type: integer }
+                  total: { type: integer }
+        '400': { $ref: '#/components/responses/Validacao' }
+        '500': { $ref: '#/components/responses/Interno' }
+    post:
+      tags: [Pacientes]
+      summary: Cadastra um paciente
+      security: [{ ApiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/PacienteEntrada' }
+                - { type: object, required: [nome, telefone] }
+            example: { nome: Maria Oliveira, telefone: '(11) 90000-0001', email: maria@exemplo.example, dataNascimento: '1990-05-20' }
+      responses:
+        '201':
+          description: Paciente criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Paciente' }
+        '400': { $ref: '#/components/responses/CorpoInvalido' }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+        '409': { $ref: '#/components/responses/Duplicado' }
+        '500': { $ref: '#/components/responses/Interno' }
+
+  /pacientes/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Pacientes]
+      summary: Busca um paciente
+      responses:
+        '200':
+          description: Paciente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Paciente' }
+        '400': { $ref: '#/components/responses/Validacao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '500': { $ref: '#/components/responses/Interno' }
+    patch:
+      tags: [Pacientes]
+      summary: Atualiza um paciente (ao menos um campo)
+      security: [{ ApiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PacienteEntrada' }
+            example: { email: novo@exemplo.example }
+      responses:
+        '200':
+          description: Paciente atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Paciente' }
+        '400': { $ref: '#/components/responses/CorpoInvalido' }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Duplicado' }
+        '500': { $ref: '#/components/responses/Interno' }
+
+  /profissionais:
+    get:
+      tags: [Profissionais]
+      summary: Lista profissionais
+      parameters:
+        - { name: especialidade, in: query, description: Busca exata sem diferenciar maiúsculas, schema: { type: string }, example: Dermatologia }
+      responses:
+        '200':
+          description: Profissionais em ordem de nome
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Profissional' } }
+        '400': { $ref: '#/components/responses/Validacao' }
+        '500': { $ref: '#/components/responses/Interno' }
+    post:
+      tags: [Profissionais]
+      summary: Cadastra um profissional
+      security: [{ ApiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nome, especialidade, agenda]
+              properties:
+                nome: { type: string, maxLength: 200 }
+                especialidade: { type: string, maxLength: 200 }
+                duracaoConsultaMin: { type: integer, minimum: 10, maximum: 240, default: 30 }
+                agenda: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Faixa' } }
+            example:
+              nome: Dr. Bruno Lima
+              especialidade: Dermatologia
+              duracaoConsultaMin: 30
+              agenda: [{ diaSemana: 1, inicio: '08:00', fim: '12:00' }]
+      responses:
+        '201':
+          description: Profissional criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profissional' }
+        '400': { $ref: '#/components/responses/CorpoInvalido' }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+        '500': { $ref: '#/components/responses/Interno' }
+
+  /profissionais/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Profissionais]
+      summary: Busca um profissional
+      responses:
+        '200':
+          description: Profissional
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profissional' }
+        '400': { $ref: '#/components/responses/Validacao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '500': { $ref: '#/components/responses/Interno' }
+
+  /agendamentos:
+    get:
+      tags: [Agendamentos]
+      summary: Lista agendamentos (até 100, em ordem de início)
+      parameters:
+        - { name: data, in: query, schema: { type: string, format: date }, example: '2027-03-15' }
+        - { name: profissional, in: query, description: Id do profissional, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [agendado, confirmado, cancelado, concluido] } }
+      responses:
+        '200':
+          description: Agendamentos
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Agendamento' } }
+        '400': { $ref: '#/components/responses/Validacao' }
+        '500': { $ref: '#/components/responses/Interno' }
+    post:
+      tags: [Agendamentos]
+      summary: Marca uma consulta
+      description: O início precisa estar no futuro e na grade do profissional.
+      security: [{ ApiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pacienteId, profissionalId, inicio]
+              properties:
+                pacienteId: { type: string }
+                profissionalId: { type: string }
+                inicio: { type: string, format: date-time }
+                observacoes: { type: string, maxLength: 500 }
+            example:
+              pacienteId: 665f1c2e9b1d8a0012345678
+              profissionalId: 665f1c2e9b1d8a0012345679
+              inicio: '2027-03-15T08:00:00-03:00'
+              observacoes: Primeira consulta
+      responses:
+        '201':
+          description: Agendamento criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Agendamento' }
+        '400': { $ref: '#/components/responses/CorpoInvalido' }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409':
+          description: CONFLITO_HORARIO — profissional já tem agendamento ativo nesse horário
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+              example: { erro: { codigo: CONFLITO_HORARIO, mensagem: Horário já ocupado } }
+        '422':
+          description: FORA_DA_AGENDA ou DATA_PASSADA
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+              example: { erro: { codigo: FORA_DA_AGENDA, mensagem: Horário fora da agenda do profissional } }
+        '500': { $ref: '#/components/responses/Interno' }
+
+  /agendamentos/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Agendamentos]
+      summary: Busca um agendamento
+      responses:
+        '200':
+          description: Agendamento
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Agendamento' }
+        '400': { $ref: '#/components/responses/Validacao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '500': { $ref: '#/components/responses/Interno' }
+
+  /agendamentos/{id}/cancelar:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    patch:
+      tags: [Agendamentos]
+      summary: Cancela um agendamento e libera o horário
+      description: Não recebe corpo.
+      security: [{ ApiKey: [] }]
+      responses:
+        '200':
+          description: Agendamento com status cancelado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Agendamento' }
+        '400': { $ref: '#/components/responses/Validacao' }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409':
+          description: STATUS_INVALIDO — agendamento já cancelado ou concluído
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+              example: { erro: { codigo: STATUS_INVALIDO, mensagem: Só é possível cancelar um agendamento em aberto } }
+        '500': { $ref: '#/components/responses/Interno' }
+
+  /disponibilidade:
+    get:
+      tags: [Disponibilidade]
+      summary: Horários livres em um dia
+      parameters:
+        - { name: data, in: query, required: true, schema: { type: string, format: date }, example: '2027-03-15' }
+        - { name: especialidade, in: query, schema: { type: string } }
+        - { name: profissional, in: query, description: Id do profissional, schema: { type: string } }
+      responses:
+        '200':
+          description: Horários livres por profissional (lista vazia se não atende no dia)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Disponibilidade' }
+        '400': { $ref: '#/components/responses/Validacao' }
+        '500': { $ref: '#/components/responses/Interno' }
+
+components:
+  securitySchemes:
+    ApiKey: { type: apiKey, in: header, name: x-api-key }
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: ObjectId com 24 caracteres hexadecimais
+      schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+  responses:
+    Validacao:
+      description: VALIDACAO — query ou id inválido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { erro: { codigo: VALIDACAO, mensagem: Dados inválidos, detalhes: [{ campo: id, mensagem: Id inválido }] } }
+    CorpoInvalido:
+      description: VALIDACAO ou JSON_INVALIDO
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { erro: { codigo: VALIDACAO, mensagem: Dados inválidos, detalhes: [{ campo: nome, mensagem: Obrigatório }] } }
+    NaoAutorizado:
+      description: NAO_AUTORIZADO — x-api-key ausente ou incorreta
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { erro: { codigo: NAO_AUTORIZADO, mensagem: Chave de API ausente ou inválida } }
+    NaoEncontrado:
+      description: NAO_ENCONTRADO
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { erro: { codigo: NAO_ENCONTRADO, mensagem: Recurso não encontrado } }
+    Duplicado:
+      description: DUPLICADO — telefone já cadastrado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { erro: { codigo: DUPLICADO, mensagem: Telefone já cadastrado } }
+    Interno:
+      description: INTERNO — erro inesperado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { erro: { codigo: INTERNO, mensagem: Erro interno } }
+  schemas:
+    PacienteEntrada:
+      type: object
+      properties:
+        nome: { type: string, maxLength: 200 }
+        telefone: { type: string, description: DDD + número, 10 ou 11 dígitos (aceita máscara) }
+        email: { type: string, format: email }
+        dataNascimento: { type: string, format: date, description: Não pode ser futura }
+    Paciente:
+      type: object
+      properties:
+        id: { type: string }
+        nome: { type: string }
+        telefone: { type: string, example: '11900000001' }
+        email: { type: string, format: email }
+        dataNascimento: { type: string, format: date-time }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+    Faixa:
+      type: object
+      required: [diaSemana, inicio, fim]
+      properties:
+        diaSemana: { type: integer, minimum: 0, maximum: 6, description: 0 = domingo }
+        inicio: { type: string, example: '08:00' }
+        fim: { type: string, example: '12:00' }
+    Profissional:
+      type: object
+      properties:
+        id: { type: string }
+        nome: { type: string }
+        especialidade: { type: string }
+        duracaoConsultaMin: { type: integer }
+        agenda: { type: array, items: { $ref: '#/components/schemas/Faixa' } }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+    Agendamento:
+      type: object
+      properties:
+        id: { type: string }
+        paciente:
+          type: object
+          properties:
+            id: { type: string }
+            nome: { type: string }
+            telefone: { type: string }
+        profissional:
+          type: object
+          properties:
+            id: { type: string }
+            nome: { type: string }
+            especialidade: { type: string }
+        inicio: { type: string, format: date-time }
+        fim: { type: string, format: date-time }
+        status: { type: string, enum: [agendado, confirmado, cancelado, concluido] }
+        ativo: { type: boolean, description: false quando cancelado }
+        observacoes: { type: string }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+    Disponibilidade:
+      type: object
+      properties:
+        data: { type: string, format: date }
+        profissionais:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              nome: { type: string }
+              especialidade: { type: string }
+              horarios: { type: array, items: { type: string, example: '08:00' } }
+    Erro:
+      type: object
+      properties:
+        erro:
+          type: object
+          properties:
+            codigo: { type: string }
+            mensagem: { type: string }
+            detalhes:
+              type: array
+              description: Só em VALIDACAO
+              items:
+                type: object
+                properties:
+                  campo: { type: string }
+                  mensagem: { type: string }
