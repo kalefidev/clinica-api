@@ -8,6 +8,9 @@ test('GET /docs/ serve o Swagger UI', async () => {
   const res = await request(app).get('/docs/');
   expect(res.status).toBe(200);
   expect(res.text).toContain('swagger-ui');
+  // Na Vercel o express.static é ignorado: os arquivos precisam vir do CDN.
+  expect(res.text).toMatch(/cdn\.jsdelivr\.net\/npm\/swagger-ui-dist@[\d.]+\/swagger-ui\.css/);
+  expect(res.text).toMatch(/cdn\.jsdelivr\.net\/npm\/swagger-ui-dist@[\d.]+\/swagger-ui-bundle\.js/);
 });
 
 test('o openapi.yaml cobre todas as rotas', () => {
