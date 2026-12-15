@@ -8,7 +8,15 @@ API REST de agendamentos para clínicas, feita com Node.js, Express e MongoDB.
 
 **No ar:** https://clinica-api-theta.vercel.app · **Documentação interativa:** https://clinica-api-theta.vercel.app/docs
 
-## O que faz
+![Documentação interativa da API no Swagger UI](docs/swagger.png)
+
+## O problema
+
+Uma clínica que marca consultas por telefone e planilha perde o controle da agenda: o mesmo horário é dado a dois pacientes, uma consulta cai fora do expediente do profissional e um cancelamento não libera o horário para outra pessoa.
+
+## A solução
+
+Uma API que concentra pacientes, profissionais e agendamentos e aplica as regras da agenda no servidor:
 
 - Cadastro e busca de pacientes e profissionais
 - Marcação e cancelamento de consultas, respeitando a agenda de cada profissional
@@ -126,6 +134,20 @@ Todos os erros seguem o mesmo formato:
 Express em camadas (rotas → controllers → models), com as regras de agenda isoladas em funções puras. Um índice único parcial no MongoDB impede duas consultas ativas no mesmo horário.
 
 O diagrama e o porquê de cada decisão estão em [docs/arquitetura.md](docs/arquitetura.md).
+
+## Decisões e trade-offs
+
+- **Reserva dupla resolvida no banco, não só no código:** conferir se o horário está livre não basta quando duas requisições chegam juntas. Um índice único parcial em `{ profissional, inicio }` faz a segunda gravação falhar e virar `409 CONFLITO_HORARIO`. Limite conhecido: o índice compara só o início, então faixas sobrepostas e desalinhadas na agenda de um profissional ainda poderiam gerar consultas que se cruzam.
+- **Fuso fixo em UTC−03:00:** a nuvem e o CI rodam em UTC, então o código nunca usa o fuso da máquina. A conversão fica num único arquivo (`src/utils/tempo.js`), que é o ponto a trocar se o horário de verão voltar.
+- **Vercel em vez de um servidor que hiberna:** a API roda como função sob demanda e a conexão com o banco é reaproveitada entre chamadas.
+- **Chave só nas escritas:** as leituras ficam abertas para a demonstração ser testada no navegador, com dados fictícios. Com dados reais, toda rota precisaria de autenticação por usuário.
+
+## O que eu faria a seguir
+
+- Autenticação por usuário (recepção, profissional, admin) no lugar da chave única, inclusive nas leituras.
+- Reagendamento numa única operação, em vez de cancelar e marcar de novo.
+- Lembrete automático da consulta por e-mail ou WhatsApp no dia anterior.
+- Validar na criação do profissional que as faixas da agenda não se sobrepõem, fechando o limite do índice de horário.
 
 ## Licença
 
